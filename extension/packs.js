@@ -212,6 +212,45 @@ function safeJson(text) {
     try { chrome.storage.local.set({ [k]: v }, () => res(true)); } catch (e) { res(false); }
   });
 
+  /* ================= Wallhaven pacing ================= */
+  // Wallhaven allows 45 requests/minute (docs: /help/api#limits). We stay well under it,
+  // serialise requests, and back off for 30s on a 429 instead of hammering.
+  const WH_MIN_GAP = 1150;
+  const WH_WINDOW = 60000;
+  const WH_MAX_PER_WINDOW = 36;
+  let whLast = 0;
+  let whTimes = [];
+  let whCoolUntil = 0;
+
+  const whCoolLeft = () => Math.max(0, Math.ceil((whCoolUntil - Date.now()) / 1000));
+
+  async function whFetch(url) {
+    const left = whCoolLeft();
+    if (left > 0) throw new Error('rate-limited:' + left);
+
+    let now = Date.now();
+    whTimes = whTimes.filter((t) => now - t < WH_WINDOW);
+    if (whTimes.length >= WH_MAX_PER_WINDOW) {
+      const wait = WH_WINDOW - (now - whTimes[0]) + 300;
+      whCoolUntil = now + wait;
+      throw new Error('rate-limited:' + Math.ceil(wait / 1000));
+    }
+    const gap = now - whLast;
+    if (gap < WH_MIN_GAP) await new Promise((r) => setTimeout(r, WH_MIN_GAP - gap));
+    whLast = Date.now();
+    whTimes.push(whLast);
+    try {
+      return await viaSW({ type: 'mts:fetch', url });
+    } catch (e) {
+      const msg = String((e && e.message) || e);
+      if (/429/.test(msg)) {
+        whCoolUntil = Date.now() + 30000;
+        throw new Error('rate-limited:30');
+      }
+      throw e;
+    }
+  }
+
   /* ================= Service worker ================= */
   let swOk = null;
   const viaSW = (payload, attempt) => new Promise((res, rej) => {
@@ -1016,17 +1055,21 @@ function safeJson(text) {
       if (page > 1) p.set('page', String(page));
       if (mode === 'all') {
         const chars = pack.chips.slice(0, 3);
+        let firstErr = null;
+        const guard = (pr) => pr.catch((e) => { if (!firstErr) firstErr = e; return []; });
         const lists = await Promise.all([
-          viaSW({ type: 'mts:fetch', url: 'https://wallhaven.cc/api/v1/search?' + p.toString() }).then((r) => wallhavenRows(r.json)).catch(() => []),
+          guard(whFetch('https://wallhaven.cc/api/v1/search?' + p.toString()).then((r) => wallhavenRows(r.json))),
           ...chars.map((c) => {
             const pp = new URLSearchParams(p.toString());
             pp.set('q', withSeries(c) + ' ' + SFW_EXCLUDE + '');
-            return viaSW({ type: 'mts:fetch', url: 'https://wallhaven.cc/api/v1/search?' + pp.toString() }).then((r) => wallhavenRows(r.json)).catch(() => []);
+            return guard(whFetch('https://wallhaven.cc/api/v1/search?' + pp.toString()).then((r) => wallhavenRows(r.json)));
           })
         ]);
+        // An empty grid must never hide the real reason (429, network, permission).
+        if (!lists.some((l) => l && l.length) && firstErr) throw firstErr;
         return interleave(lists.map((l) => l.slice(0, 12)));
       }
-      return wallhavenRows((await viaSW({ type: 'mts:fetch', url: 'https://wallhaven.cc/api/v1/search?' + p.toString() })).json);
+      return wallhavenRows((await whFetch('https://wallhaven.cc/api/v1/search?' + p.toString())).json);
     }
 
     const interleave = (lists) => {
@@ -1072,7 +1115,12 @@ function safeJson(text) {
         const m = String((e && e.message) || e);
         if (m === 'offline-mode') message('Local mode is on — the network is blocked.', false, 'Enable online', () => grantOnline());
         else if (m === 'no-permission') message('Network permission is needed once.', false, 'Enable gallery', () => grantOnline());
-        else if (/429/.test(m)) message('The source is rate-limited. Wait a moment.', true);
+        else if (/^rate-limited:(\d+)$/.test(m) || /429/.test(m)) {
+          const secs = Number(String(m).split(':')[1]) || 30;
+          message('Wallhaven is rate-limiting requests (45/min). Cooling down for ' + secs + 's…', false,
+            'Retry now', () => startQuery(pack, mode));
+          setTimeout(() => { if (!UI.busy) startQuery(pack, mode); }, (secs + 1) * 1000);
+        }
         else message('Gallery failed: ' + clean(m, 60), true);
       } finally { UI.busy = false; }
     }
@@ -1155,7 +1203,7 @@ function safeJson(text) {
         ? (async () => danbooruRows((await viaSW({ type: 'mts:fetch', url: 'https://danbooru.donmai.us/posts.json?limit=40&tags=' + encodeURIComponent(dq('*' + t.replace(/\s+/g, '_') + '*')) })).json))()
         : (src === 'nekos'
           ? (async () => nekosRows((await viaSW({ type: 'mts:fetch', url: 'https://nekos.best/api/v2/neko?amount=20' })).json))()
-          : (async () => wallhavenRows((await viaSW({ type: 'mts:fetch', url: 'https://wallhaven.cc/api/v1/search?' + new URLSearchParams({ q: t, purity: '100', categories: '110', sorting: 'relevance', atleast: TARGET_W + 'x' + TARGET_H, per_page: '24' }).toString() })).json))());
+          : (async () => wallhavenRows((await whFetch('https://wallhaven.cc/api/v1/search?' + new URLSearchParams({ q: t, purity: '100', categories: '110', sorting: 'relevance', atleast: TARGET_W + 'x' + TARGET_H, per_page: '24' }).toString())).json))());
       run.then((rows) => {
         [...gal.children].forEach((n) => { if (n.classList && n.classList.contains('sk')) n.remove(); });
         if (!rows.length) { message('No results for this term.', true); return; }
