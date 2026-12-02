@@ -19,6 +19,8 @@ it never reads your chats, never touches your session, and never talks to muse.a
 
 > Not affiliated with, endorsed by, or supported by Muse. Use at your own risk.
 
+**[⬇ Download Atelier for Muse (ZIP)](https://github.com/Abdulrahman-khyry/atelier-for-muse/archive/refs/heads/main.zip)** — always the latest version; then follow the 5 install steps below.
+
 ## Features
 
 | Area | What you get |
@@ -35,7 +37,7 @@ it never reads your chats, never touches your session, and never talks to muse.a
 
 Works in **Brave**, **Chrome**, **Edge**, **Vivaldi** and any Chromium 110+ browser.
 
-**1. Download this repository as a ZIP and extract it.**
+**1. [Download this repository as a ZIP](https://github.com/Abdulrahman-khyry/atelier-for-muse/archive/refs/heads/main.zip) and extract it.**
 
 ![Step 1 — the downloaded ZIP and the extracted folder](docs/install/step-1-extract.png)
 
