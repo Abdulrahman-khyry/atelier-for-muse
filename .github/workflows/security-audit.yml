@@ -1,0 +1,29 @@
+name: security-audit
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Security + release gate
+        run: python scripts/security_check.py --root extension
+
+      - name: JavaScript syntax
+        run: |
+          for f in extension/bg.js extension/packs.js extension/theme.js extension/options.js; do
+            node --check "$f"
+          done
+
+      - name: Manifest sanity
+        run: python -c "import json;m=json.load(open('extension/manifest.json'));assert m['manifest_version']==3;assert m['permissions']==['storage'];print('manifest ok', m['version'])"
