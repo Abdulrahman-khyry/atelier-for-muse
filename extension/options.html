@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Atelier for Muse — Privacy &amp; Network</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; padding: 28px; background: #14110f; color: #efe6da;
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif; max-width: 720px; }
+  .brand { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; }
+  .brand img { width: 44px; height: 44px; border-radius: 12px; }
+  h1 { font-size: 18px; margin: 0 0 4px; }
+  .sub { font-size: 12px; color: #9c9284; margin: 0; }
+  p, li { font-size: 13px; line-height: 1.75; color: #c9bfae; }
+  .card { border: 1px solid #3a332c; border-radius: 14px; padding: 14px 16px; margin: 14px 0; background: #1b1714; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
+  button { font: inherit; font-size: 13px; padding: 9px 16px; border-radius: 10px; cursor: pointer;
+    border: 1px solid #4a4038; background: #241f1b; color: #efe6da; }
+  button.primary { background: #34D399; color: #0b1412; border-color: transparent; font-weight: 600; }
+  button.danger { color: #ff8f8f; border-color: #ff8f8f55; }
+  .state { font-size: 12.5px; padding: 8px 12px; border-radius: 10px; background: #241f1b; border: 1px solid #3a332c; }
+  .ok { color: #7ee2b8; } .warn { color: #ffcf7a; }
+  code { background: #241f1b; padding: 1px 6px; border-radius: 6px; font-size: 12px; }
+</style>
+</head>
+<body>
+  <div class="brand">
+    <img src="icons/icon-128.png" alt="Atelier for Muse">
+    <div>
+      <h1>Atelier for Muse</h1>
+      <p class="sub">Privacy &amp; Network</p>
+    </div>
+  </div>
+
+  <p>This extension runs entirely on your machine: no server, no telemetry, no remote code.
+    The only required permission is <code>storage</code>. The network permission (if you enable it)
+    only lets the gallery fetch images from Wallhaven / Danbooru / nekos.best — and you can revoke it
+    at any time.</p>
+
+  <div class="card">
+    <div class="state" id="state">…</div>
+    <div class="row">
+      <button class="primary" id="grant">Enable network permission (one time)</button>
+      <button id="revoke" class="danger">Revoke permission</button>
+      <button id="toggleOffline" class="danger">Toggle “Fully local mode”</button>
+    </div>
+    <p id="hint" style="margin:10px 0 0"></p>
+  </div>
+
+  <div class="card">
+    <strong>What this extension never does</strong>
+    <ul>
+      <li>It never reads chat messages, prompts or muse.ai cookies.</li>
+      <li>It never types into the composer or clicks Muse buttons for you.</li>
+      <li>It never injects scripts into the page, and never loads CSS/JS from a server.</li>
+      <li>It never stores anything on the muse.ai origin — settings and cache live in the extension.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <strong>Cache</strong>
+    <p>Images are stored on the extension origin (IndexedDB inside the service worker) with a
+      40 image / 40MB cap, and every image is re-encoded (CDR) before it is stored so any hidden
+      payload inside it is destroyed.</p>
+    <div class="row"><button id="clear" class="danger">Clear image cache</button></div>
+  </div>
+
+<script src="options.js"></script>
+</body>
+</html>
